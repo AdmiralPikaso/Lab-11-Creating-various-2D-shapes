@@ -43,10 +43,14 @@ void main()
 
 constexpr char fragmentSource[] = R"glsl(#version 330 core
 out vec4 fragmentColor;
+uniform bool useUniformColor;
+uniform vec4 fillColor;
 
 void main()
 {
     fragmentColor = vec4(0.0, 1.0, 0.0, 1.0);
+    if (useUniformColor)
+        fragmentColor = fillColor;
 }
 )glsl";
 
@@ -145,6 +149,9 @@ struct OpenGlFunctions
     LOAD_GL(glUseProgram, void, (GLuint));
     LOAD_GL(glDeleteProgram, void, (GLuint));
     LOAD_GL(glGetAttribLocation, GLint, (GLuint, const char*));
+    LOAD_GL(glGetUniformLocation, GLint, (GLuint, const char*));
+    LOAD_GL(glUniform1i, void, (GLint, GLint));
+    LOAD_GL(glUniform4f, void, (GLint, GLfloat, GLfloat, GLfloat, GLfloat));
 
     LOAD_GL(glGenVertexArrays, void, (GLsizei, GLuint*));
     LOAD_GL(glBindVertexArray, void, (GLuint));
@@ -340,6 +347,15 @@ int main()
         gl.glUseProgram(scene.program);
         checkGl("glUseProgram");
 
+        const GLint colorMode = gl.glGetUniformLocation(scene.program, "useUniformColor");
+        const GLint fillColor = gl.glGetUniformLocation(scene.program, "fillColor");
+        checkGl("glGetUniformLocation");
+        if (colorMode == -1 || fillColor == -1)
+            throw std::runtime_error("Color uniforms were not found");
+        gl.glUniform1i(colorMode, GL_FALSE);
+        gl.glUniform4f(fillColor, 1.0f, 0.5f, 0.0f, 1.0f);
+        checkGl("glUniform");
+
         // Keep the context alive until SceneResources releases its objects.
         while (true)
         {
@@ -350,6 +366,12 @@ int main()
                 if (const auto* key = event->getIf<sf::Event::KeyPressed>();
                     key && key->code == sf::Keyboard::Key::Escape)
                     return EXIT_SUCCESS;
+                if (const auto* key = event->getIf<sf::Event::KeyPressed>();
+                    key && (key->code == sf::Keyboard::Key::Num2 || key->code == sf::Keyboard::Key::Num3))
+                {
+                    gl.glUniform1i(colorMode, key->code == sf::Keyboard::Key::Num3);
+                    checkGl("glUniform1i");
+                }
             }
 
             glClear(GL_COLOR_BUFFER_BIT);
